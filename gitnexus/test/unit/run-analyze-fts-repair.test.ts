@@ -252,6 +252,7 @@ describe('runFullAnalysis FTS repair and verification failure paths', () => {
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       // Repair path now gates on FTS availability before drop-then-create.
       loadFTSExtension: vi.fn(async () => true),
     }));
@@ -305,6 +306,7 @@ describe('runFullAnalysis FTS repair and verification failure paths', () => {
     deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
     queryImporters: vi.fn(async () => []),
     queryImportersBatch: vi.fn(async () => []),
+    queryImporteesBatch: vi.fn(async () => []),
     loadFTSExtension: vi.fn(async () => true),
     ...overrides,
   });
@@ -732,6 +734,7 @@ describe('runFullAnalysis FTS repair and verification failure paths', () => {
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       // Extension loads; the throw under test comes from index creation itself.
       loadFTSExtension: vi.fn(async () => true),
     }));
@@ -798,6 +801,7 @@ describe('runFullAnalysis FTS repair and verification failure paths', () => {
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       // Extension cannot load — the guard must fail BEFORE any index is touched.
       loadFTSExtension: vi.fn(async () => false),
     }));
@@ -867,6 +871,7 @@ describe('runFullAnalysis FTS repair and verification failure paths', () => {
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       loadFTSExtension: vi.fn(async () => false),
     }));
     vi.doMock('../../src/core/search/fts-indexes.js', () => ({
@@ -939,6 +944,7 @@ describe('runFullAnalysis FTS repair and verification failure paths', () => {
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       // FTS extension loads → analyze proceeds to build + verify indexes.
       loadFTSExtension: vi.fn(async () => true),
     }));
@@ -1007,6 +1013,7 @@ describe('runFullAnalysis FTS repair and verification failure paths', () => {
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       loadFTSExtension: vi.fn(async () => true),
     }));
     // Import the REAL classifier/predicate (not a re-stub) so the test pins the
@@ -1091,6 +1098,7 @@ describe('runFullAnalysis FTS repair and verification failure paths', () => {
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       // FTS extension cannot load (offline + not pre-installed, or policy forced).
       loadFTSExtension: vi.fn(async () => false),
     }));
@@ -1165,6 +1173,7 @@ describe('runFullAnalysis FTS repair and verification failure paths', () => {
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       loadFTSExtension: vi.fn(async () => false),
     }));
     vi.doMock('../../src/core/search/fts-indexes.js', () => ({
@@ -1301,6 +1310,7 @@ describe('runFullAnalysis wipe-and-restore vector-index stamp (tri-review 466951
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       loadFTSExtension: vi.fn(async () => false),
     }));
     vi.doMock('../../src/core/search/fts-indexes.js', () => ({
@@ -1408,6 +1418,7 @@ describe('runFullAnalysis wipe-and-restore vector-index stamp (tri-review 466951
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       loadFTSExtension: vi.fn(async () => false),
     }));
     vi.doMock('../../src/core/search/fts-indexes.js', () => ({
@@ -1509,6 +1520,7 @@ describe('runFullAnalysis wipe-and-restore vector-index stamp (tri-review 466951
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       loadFTSExtension: vi.fn(async () => false),
     }));
     vi.doMock('../../src/core/search/fts-indexes.js', () => ({
@@ -1622,6 +1634,7 @@ describe('runFullAnalysis wipe-and-restore vector-index stamp (tri-review 466951
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       loadFTSExtension: vi.fn(async () => false),
     }));
     vi.doMock('../../src/core/search/fts-indexes.js', () => ({
@@ -1756,6 +1769,7 @@ describe('runFullAnalysis dirty-recovery parking failure fails fast (this shippi
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       loadFTSExtension: vi.fn(async () => false),
       LbugWipeError: (await importActual<typeof import('../../src/core/lbug/lbug-adapter.js')>())
         .LbugWipeError,
@@ -2039,6 +2053,7 @@ describe('runFullAnalysis Phase 5 embedding gate (#2790)', () => {
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       loadFTSExtension: vi.fn(async () => false),
     }));
     vi.doMock('../../src/core/search/fts-indexes.js', () => ({
@@ -2403,6 +2418,7 @@ describe('runFullAnalysis embedding-checkpoint meta write (#2790)', () => {
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       loadFTSExtension: vi.fn(async () => false),
     }));
     vi.doMock('../../src/core/search/fts-indexes.js', () => ({
@@ -2666,6 +2682,7 @@ describe('runFullAnalysis embedding-checkpoint resilience (#2790 review)', () =>
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       loadFTSExtension: vi.fn(async () => false),
     }));
     vi.doMock('../../src/core/search/fts-indexes.js', () => ({

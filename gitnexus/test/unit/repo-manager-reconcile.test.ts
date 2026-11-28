@@ -308,6 +308,7 @@ describe('runFullAnalysis metadata reconciliation (mocked pipeline)', () => {
       deleteAllCommunitiesAndProcesses: vi.fn(async () => undefined),
       queryImporters: vi.fn(async () => []),
       queryImportersBatch: vi.fn(async () => []),
+      queryImporteesBatch: vi.fn(async () => []),
       loadFTSExtension: vi.fn(async () => false),
       tryFlushWAL: vi.fn(async () => true),
     }));

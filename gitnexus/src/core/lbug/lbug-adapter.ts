@@ -3363,6 +3363,60 @@ export const queryImportersBatch = async (
 };
 
 /**
+ * The reverse of {@link queryImportersBatch}: distinct files that ANY of
+ * `sourceFilePaths` imported according to the pre-pipeline DB, i.e. "files
+ * these USED TO import". The incremental writeback probes them for rows that
+ * were derived from the importer (#4221: a mounted route stored under the
+ * router's file). Direct `IMPORTS` edges only — module-membership edges join
+ * whole packages, which resolution groups already cover.
+ *
+ * Same degrade-don't-fail contract: a failed chunk is logged, reported via
+ * `options.onChunkFailure`, and shrinks the result.
+ */
+export const queryImporteesBatch = async (
+  sourceFilePaths: readonly string[],
+  options: {
+    onChunkFailure?: (chunkIndex: number, chunkSize: number, err: unknown) => void;
+  } = {},
+): Promise<string[]> => {
+  const c = conn;
+  if (!c) {
+    throw new Error('LadybugDB not initialized. Call initLbug first.');
+  }
+  const importees = new Set<string>();
+  for (const [chunkIndex, batch] of chunk(sourceFilePaths, DELETE_FILES_CHUNK_SIZE).entries()) {
+    const listLiteral = `[${batch.map((p) => `'${escapeCypherString(p)}'`).join(', ')}]`;
+    await withConnLock(async () => {
+      let queryResult: lbug.QueryResult | lbug.QueryResult[] | undefined;
+      try {
+        queryResult = await c.query(`
+          MATCH (a)-[r:${REL_TABLE_NAME}]->(b)
+          WHERE r.type = 'IMPORTS' AND a.filePath IN ${listLiteral}
+            AND b.filePath IS NOT NULL AND b.filePath <> a.filePath
+          RETURN DISTINCT b.filePath AS importee
+        `);
+        const result = Array.isArray(queryResult) ? queryResult[0] : queryResult;
+        const rows = await result.getAll();
+        for (const row of rows) {
+          const v = (row as { importee?: unknown }).importee;
+          if (typeof v === 'string' && v.length > 0) importees.add(v);
+        }
+      } catch (err) {
+        logger.warn(
+          { err },
+          `Incremental importee probe: dropped chunk ${chunkIndex} (${batch.length} source path(s)) — ` +
+            'files they imported are not checked for derived-row drift this run.',
+        );
+        options.onChunkFailure?.(chunkIndex, batch.length, err);
+      } finally {
+        if (queryResult) await closeQueryResults(queryResult);
+      }
+    });
+  }
+  return [...importees].sort();
+};
+
+/**
  * Drop every Community and Process node (and their MEMBER_OF /
  * STEP_IN_PROCESS edges via DETACH DELETE). Used at the start of an
  * incremental run so the communities and processes phases regenerate

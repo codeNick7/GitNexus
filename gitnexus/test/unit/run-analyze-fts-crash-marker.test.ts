@@ -160,6 +160,7 @@ const mockLbugAdapter = async () => {
     deleteSpringAutoConfigurationSyntheticClasses: vi.fn(async () => undefined),
     queryImporters: vi.fn(async () => []),
     queryImportersBatch: vi.fn(async () => []),
+    queryImporteesBatch: vi.fn(async () => []),
     loadFTSExtension: vi.fn(async () => true),
     readIndexCatalogSnapshot: vi.fn(async () => []),
     ensureEmbeddingRowDmlSafe: vi.fn(async () => true),

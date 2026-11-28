@@ -67,7 +67,10 @@ import {
   type AnalysisPhaseTarget,
   type PreparedAnalysisHandoff,
 } from './analysis-phase-supervisor.js';
-import { reconcileGraphNodeIdentities } from './incremental/write-reconciliation.js';
+import {
+  filesWithIdentityDrift,
+  reconcileGraphNodeIdentities,
+} from './incremental/write-reconciliation.js';
 import { resetDegradedParseCounter } from './tree-sitter/safe-parse.js';
 import {
   initLbug,
@@ -98,6 +101,7 @@ import {
   deleteSpringAutoConfigurationDeclarations,
   deleteSpringAutoConfigurationSyntheticClasses,
   queryImportersBatch,
+  queryImporteesBatch,
   loadFTSExtension,
   wipeLbugDbFiles,
   LbugWipeError,
@@ -4405,10 +4409,59 @@ async function runFullAnalysisInner(
             `resolution-group candidate(s) have changed rows and were added to writable set`,
         );
       }
+      // Importee drift (#4221): rows an unchanged file stores can be derived
+      // from a file that imported it — a router's mounted Route rows carry the
+      // importer's mount prefix. When the importer changes or is deleted, the
+      // importee is in none of the sets above, so its stale rows would survive
+      // the write and fail reconciliation. Probe the files the changed/deleted
+      // files imported before this run — transitively, since a nested mount
+      // (`app` → `apiRouter` → `usersRouter`) prefixes routes two hops away,
+      // with the importer BFS's depth bound — and rewrite only those whose
+      // stored identity rows differ from the new graph's.
+      let importeeDriftExpansion = 0;
+      {
+        const candidates = new Set<string>();
+        let frontier: string[] = [...hashDiff.toWrite, ...hashDiff.deleted];
+        const seen = new Set<string>(frontier);
+        for (let depth = 0; depth < MAX_IMPORTER_BFS_DEPTH && frontier.length > 0; depth++) {
+          const importees = await queryImporteesBatch(frontier, {
+            onChunkFailure: () => {
+              droppedImporterChunks += 1;
+            },
+          });
+          const nextFrontier: string[] = [];
+          for (const p of importees) {
+            if (seen.has(p)) continue;
+            seen.add(p);
+            nextFrontier.push(p);
+            if (!writableFiles.has(p)) candidates.add(p);
+          }
+          frontier = nextFrontier;
+        }
+        if (candidates.size > 0) {
+          const drifted = await filesWithIdentityDrift(
+            pipelineResult.graph,
+            candidates,
+            forEachQueryRow,
+            escapeCypherString,
+          );
+          for (const filePath of drifted) {
+            if (!candidates.has(filePath) || writableFiles.has(filePath)) continue;
+            writableFiles.add(filePath);
+            importeeDriftExpansion += 1;
+          }
+          if (importeeDriftExpansion > 0) {
+            log(
+              `Incremental: +${importeeDriftExpansion} imported file(s) with rows derived ` +
+                `from a changed importer added to writable set`,
+            );
+          }
+        }
+      }
       incrementalStats = {
         changedFiles: hashDiff.changed.length + hashDiff.added.length + hashDiff.deleted.length,
         reparsedFiles: pipelineResult.reparsedFileCount,
-        affectedDependents: resolutionGroupExpansion + importerExpansion,
+        affectedDependents: resolutionGroupExpansion + importerExpansion + importeeDriftExpansion,
         deletedFiles: hashDiff.deleted.length,
         writeMode: 'incremental',
       };

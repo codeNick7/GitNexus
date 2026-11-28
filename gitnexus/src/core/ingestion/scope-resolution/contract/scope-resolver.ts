@@ -320,6 +320,23 @@ export type LinearizeStrategy = (
 /** Result of `ScopeResolver.arityCompatibility` — mirrors `RegistryProviders.arityCompatibility`. */
 export type ArityVerdict = 'compatible' | 'unknown' | 'incompatible';
 
+/** Outcome of classifying one receiver-position text as a cast. */
+export interface ReceiverCastStrip {
+  /** The text the resolver continues with: the operand for a cast, the
+   *  input unchanged when the text is not a cast. */
+  readonly workingText: string;
+  /** The cast target's simple type name, when one was recognized. */
+  readonly castType: string | undefined;
+  /** A recognized cast whose target type cannot be looked up here. */
+  readonly unresolvableCast: boolean;
+  /** When `castType` is set but names no class in scope, resolve nothing
+   *  rather than fall back to `workingText` (the operand). */
+  readonly requireCastType?: boolean;
+}
+
+/** Per-language receiver cast classifier (`ScopeResolver.stripReceiverCastExpressions`). */
+export type ReceiverCastStripper = (text: string) => ReceiverCastStrip;
+
 export type ReceiverMemberResolution =
   | { readonly kind: 'resolved'; readonly definition: SymbolDefinition }
   | {
@@ -2146,42 +2163,37 @@ export interface ScopeResolver {
   ) => string | { readonly spelling: string; readonly scope: ScopeId } | null | undefined;
 
   /**
-   * Whether the compound-receiver resolver should strip C-style cast
-   * expressions from receiver-position text before resolving it —
-   * `((Target)((Object)expr)).method()` peels to receiver `expr` with
-   * cast type `Target`, and the outermost captured cast type wins as
-   * the receiver's class. Default `false`.
+   * Optional per-language cast classifier for receiver-position text.
+   * When set, the compound-receiver resolver hands it any receiver text
+   * that starts with `(` and resolves the result: a captured `castType`
+   * names the receiver's class; `unresolvableCast` means "this is a cast
+   * whose target cannot be looked up", and the resolver then resolves
+   * NOTHING for the receiver (never the pre-cast expression's own
+   * declared type). A result with neither leaves the text untouched for
+   * the normal resolver. Default unset: no cast logic runs and receiver
+   * text reaches the resolver untouched.
    *
-   * Java opts in: decompiler output is dense with cast-wrapped
-   * receivers, and Java's `(Type) expr` cast syntax makes the paren
-   * group textually classifiable. Keep disabled elsewhere:
-   * `(...)`-prefixed receiver text is ambiguous across languages
-   * (grouping, tuples, IIFEs, C-style declarations), so treating it
-   * as a cast would fabricate receiver types — non-opting languages
-   * must see receiver text completely untouched.
+   * Keep unset unless the language's cast syntax is textually
+   * classifiable: `(...)`-prefixed receiver text is ambiguous across
+   * languages (grouping, tuples, IIFEs, C-style declarations), so a
+   * loose classifier would fabricate receiver types.
    *
-   * Classifier grammar (exact): a peeled paren group whose content is
-   * a simple identifier (`/^[a-zA-Z_]\w*$/`) is captured as the cast
-   * type; content matching `Ident(.Ident)*(<...>)?([])*` — dotted,
-   * generic, and/or array shapes — is recognized as a cast whose
-   * target type cannot be looked up, and the resolver resolves
-   * NOTHING for that receiver (never the pre-cast expression's own
-   * declared type). Any other paren-group content is not a cast and
-   * the text falls through to the normal resolver.
+   * - Java: `stripCastWrappers` (compound-receiver.ts) — C-style
+   *   `((Target)((Object)expr)).method()`. Decompiler output is dense with
+   *   cast-wrapped receivers; the outermost simple cast type wins, and an
+   *   unfound simple cast type falls back to the operand.
+   * - TypeScript: `stripTsReceiverCast` — `(expr as T)` and `(<T>expr)`
+   *   (#4237). Sets `requireCastType`, so an unfound cast type resolves
+   *   nothing instead of falling back to the operand.
    *
-   * A second opting language must extend the classifier grammar or
-   * convert this toggle into a per-language classifier hook (the
-   * `elementTypeOf` pattern) — do not flip this flag for
-   * another language as-is.
-   *
-   * Known non-goal: the compound-receiver options built from this
-   * toggle also feed Case 3b (chain-typeBinding rawNames — declared
-   * types / member paths, never cast RHS for Java) and Case 4's
-   * compound fallback (`receiverName`, paren-free because Case 0
-   * intercepts receivers containing `(` or `.` first), so the
-   * stripper is structurally inert on those inputs.
+   * Known non-goal: the compound-receiver options built from this hook
+   * also feed Case 3b (chain-typeBinding rawNames — declared types /
+   * member paths, never cast RHS) and Case 4's compound fallback
+   * (`receiverName`, paren-free because Case 0 intercepts receivers
+   * containing `(` or `.` first), so the classifier is structurally
+   * inert on those inputs.
    */
-  readonly stripReceiverCastExpressions?: boolean;
+  readonly stripReceiverCastExpressions?: ReceiverCastStripper;
 
   /**
    * Optional: detect structural (duck-typing) interface implementations.

@@ -32,6 +32,7 @@ import { loadTsconfigIndex, type TsconfigIndex } from './tsconfig.js';
 import { loadNodeWorkspacePackages, type NodeWorkspacePackages } from './workspace-packages.js';
 import { indexOnlyElementType } from '../../type-extractors/shared.js';
 import { typescriptArityCompatibility, typescriptMergeBindings, resolveTsTarget } from './index.js';
+import { stripTsReceiverCast } from './receiver-cast.js';
 import {
   getNuxtAutoImportEntry,
   hasNuxtAutoImports,
@@ -178,6 +179,9 @@ const typescriptScopeResolver: ScopeResolver = {
   // (mirrors C#), so enable the walk-up that lets the compound-
   // receiver resolver find them.
   hoistTypeBindingsToModule: true,
+  // `(x as Svc).run()` / `(<Svc>x).run()` type the receiver as the cast
+  // target, never the operand (#4237). See receiver-cast.ts.
+  stripReceiverCastExpressions: stripTsReceiverCast,
 
   /**
    * Emit CALLS edges for Nuxt/Nitro auto-imported symbols that are used

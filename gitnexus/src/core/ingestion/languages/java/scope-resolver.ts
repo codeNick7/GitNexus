@@ -9,6 +9,7 @@
 import { SupportedLanguages, type ParsedFile, type TypeRef } from 'gitnexus-shared';
 import type { KnowledgeGraph } from '../../../graph/types.js';
 import { buildMro, defaultLinearize } from '../../scope-resolution/passes/mro.js';
+import { stripCastWrappers } from '../../scope-resolution/passes/compound-receiver.js';
 import { resolveDefGraphId } from '../../scope-resolution/graph-bridge/ids.js';
 import type { GraphNodeLookup } from '../../scope-resolution/graph-bridge/node-lookup.js';
 import {
@@ -177,7 +178,7 @@ const javaScopeResolver: ScopeResolver = {
   propagatesReturnTypesAcrossImports: true,
   collapseMemberCallsByCallerTarget: true,
   hoistTypeBindingsToModule: true,
-  stripReceiverCastExpressions: true,
+  stripReceiverCastExpressions: stripCastWrappers,
   // #2550: every Java method belongs to a class instance — a free call may
   // resolve to a Method only when the caller's enclosing class chain
   // (self + MRO) contains the method's owner. Closes the finalize-bucket

@@ -3887,16 +3887,22 @@ export function Other() {
 });
 
 // ---------------------------------------------------------------------------
-// Wrapped receivers (#4233): non-null and parenthesized receivers.
+// Wrapped receivers (#4233, #4237): non-null and parenthesized receivers,
+// and cast receivers, which type as the cast target.
 // ---------------------------------------------------------------------------
 
-describe('TypeScript wrapped receivers (#4233)', () => {
+describe('TypeScript wrapped receivers (#4233, #4237)', () => {
   const result = useFixture('ts-wrapped-receivers', {
     'src/a.ts': `export class Svc { run() { return 1; } }
 export class Other { run() { return 2; } }
 export function nn1(s: Svc | null) { return s!.run(); }
 export function nn2(s: Svc) { return s!.run(); }
 export function paren(s: Svc) { return (s).run(); }
+export function asCast(x: unknown) { return (x as Svc).run(); }
+export function angleCast(x: unknown) { return (<Svc>x).run(); }
+export function optCast(x: unknown) { return (x as Svc)?.run(); }
+export function reCast(x: Other) { return (x as unknown as Svc).run(); }
+export function missingCast(x: Svc) { return (x as Missing).run(); }
 `,
   });
 
@@ -3909,5 +3915,17 @@ export function paren(s: Svc) { return (s).run(); }
 
   it('resolves calls on non-null and parenthesized receivers (#4233)', () => {
     expect(runCallers('Svc')).toEqual(expect.arrayContaining(['nn1', 'nn2', 'paren']));
+  });
+
+  it('resolves cast receivers to the cast target, not the operand type (#4237)', () => {
+    expect(runCallers('Svc')).toEqual(
+      expect.arrayContaining(['asCast', 'angleCast', 'optCast', 'reCast']),
+    );
+    expect(runCallers('Other')).toEqual([]);
+  });
+
+  it('resolves nothing for a cast to a type the index cannot find (#4237)', () => {
+    expect(runCallers('Svc')).not.toContain('missingCast');
+    expect(runCallers('Other')).not.toContain('missingCast');
   });
 });

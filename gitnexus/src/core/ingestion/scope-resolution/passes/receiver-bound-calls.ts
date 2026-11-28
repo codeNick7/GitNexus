@@ -1105,7 +1105,7 @@ function emitReceiverBoundCallsInPass(
     hoistedTypeBindingsRequireOwner: provider.hoistedTypeBindingsRequireOwner === true,
     lookupOwnedMethods: (ownerId: string, memberName: string) =>
       model.methods.lookupAllByOwner(ownerId, memberName),
-    stripReceiverCastExpressions: provider.stripReceiverCastExpressions === true,
+    stripReceiverCastExpressions: provider.stripReceiverCastExpressions,
     constructionSyntax: provider.constructionSyntax,
     isTypeApplicationCall: provider.isTypeApplicationCall,
     stripTypePreservingDecoration: provider.stripTypePreservingDecoration,

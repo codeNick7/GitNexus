@@ -21,7 +21,11 @@
  */
 
 import type { Range, Scope, ScopeId, SymbolDefinition, TypeRef } from 'gitnexus-shared';
-import type { ElementAccessRoute, ScopeResolver } from '../contract/scope-resolver.js';
+import type {
+  ElementAccessRoute,
+  ReceiverCastStripper,
+  ScopeResolver,
+} from '../contract/scope-resolver.js';
 import type { ScopeResolutionIndexes } from '../../model/scope-resolution-indexes.js';
 import type { WorkspaceResolutionIndex } from '../workspace-index.js';
 import {
@@ -144,12 +148,12 @@ interface ResolveCompoundReceiverOptions {
    *  `this` IS the enclosing class rather than a per-function-scope binding.
    *  Read only by the `this` head seed below. */
   readonly resolveThisViaEnclosingClass?: boolean;
-  /** Strip C-style cast expressions from the receiver text before
-   *  resolving it (`stripCastWrappers`). Default `false` — the text
-   *  reaches the resolver untouched and no cast logic runs. See the
-   *  `ScopeResolver` contract toggle of the same name for the
-   *  classifier grammar and per-language opt-in rules. */
-  readonly stripReceiverCastExpressions?: boolean;
+  /** Per-language cast classifier for receiver text that starts with
+   *  `(` (Java: `stripCastWrappers`). Default unset — the text reaches
+   *  the resolver untouched and no cast logic runs. See the
+   *  `ScopeResolver` contract hook of the same name for the result
+   *  contract and per-language opt-in rules. */
+  readonly stripReceiverCastExpressions?: ReceiverCastStripper;
   /** Surface syntax this language uses to construct a value, so an
    *  inline constructor receiver can be typed. Derived from the contract
    *  rather than re-declared, so a future sub-field cannot be added there
@@ -1253,14 +1257,14 @@ export function resolveCompoundReceiverClass(
   // ── Pre-processing: strip C-style cast expressions (opt-in) ──────
   // Cast-wrapped receivers like ((Type)((Object)this.field)).method()
   // produce parenthesized-expression receiver text. For languages that
-  // opt in via `stripReceiverCastExpressions`, peel outer (Type)
+  // opt in via `stripReceiverCastExpressions`, peel outer cast
   // layers so the resolver sees the actual receiver (e.g. this.field)
-  // — `stripCastWrappers` documents the classification rules. When
+  // — each language's classifier documents its rules. When
   // the toggle is off, the text reaches the resolver untouched and no
   // cast logic runs.
   let workingText = text;
-  if (options.stripReceiverCastExpressions === true && text.startsWith('(')) {
-    const stripped = stripCastWrappers(text);
+  if (options.stripReceiverCastExpressions !== undefined && text.startsWith('(')) {
+    const stripped = options.stripReceiverCastExpressions(text);
     // A recognized cast whose target type cannot be looked up here:
     // the only safe outcome is to resolve nothing — falling through
     // to the pre-cast expression's own declared type would emit a
@@ -1277,6 +1281,9 @@ export function resolveCompoundReceiverClass(
         purpose: 'value',
       });
       if (cls !== undefined) return cls;
+      // The cast names the receiver's type exactly; an unfound target
+      // must not fall back to the operand's own declared type (#4237).
+      if (stripped.requireCastType === true) return undefined;
     }
   }
 

@@ -7,7 +7,7 @@ Do not push. User reviews before PR.
 ## Commit scope (user decision 2026-11-28)
 Commit only the three fixes judged stronger than the open PRs; #4250 and #4247 stay uncommitted (equivalent to #4251 / #4248).
 - [x] Commit 1 — #4233 non-null / parenthesized receivers (vs #4234, #4246)
-- [ ] Commit 2 — #4237 cast receivers (vs #4238)
+- [x] Commit 2 — #4237 cast receivers (vs #4238)
 - [ ] Commit 3 — #4221 incremental importee drift (vs #4228)
 - [ ] File new issue: TS↔JS cross-language imports produce no IMPORTS/CALLS edges
 

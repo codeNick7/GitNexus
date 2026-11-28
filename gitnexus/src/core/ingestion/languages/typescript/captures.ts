@@ -55,6 +55,7 @@ import { synthesizeCallableFlowCaptures } from '../../utils/callable-flow-captur
 import { synthesizeCjsModuleExports } from './cjs-module-exports.js';
 import { synthesizeTsLocalImports } from './local-loaders.js';
 import { synthesizeReceiverChainCapture } from '../../utils/receiver-chain-captures.js';
+import { peelTransparentTsReceiver } from './receiver-unwrap.js';
 import {
   deriveDefaultExportHocName,
   isBlockedDefaultExportHoc,
@@ -732,6 +733,18 @@ export function emitTsScopeCaptures(
     // export surface can decide (see `ts-js-export-marker.ts`); nothing where
     // it cannot, because absence is the honest answer there.
     addEsmExportMarkerCaptures(grouped, groupedNodes['@declaration.name'], exportEvidence);
+    // `s!.run()` / `(s).run()` (#4233): re-anchor the receiver on the bare
+    // operand so its text names the binding. Chained operands are left to
+    // the receiver-chain synthesis below, which already peels wrappers.
+    const peeledReceiver = peelTransparentTsReceiver(groupedNodes['@reference.receiver']);
+    if (peeledReceiver !== undefined && grouped['@reference.receiver'] !== undefined) {
+      grouped['@reference.receiver'] = syntheticCapture(
+        '@reference.receiver',
+        peeledReceiver,
+        peeledReceiver.text,
+      );
+      groupedNodes['@reference.receiver'] = peeledReceiver;
+    }
     synthesizeReceiverChainCapture(grouped, groupedNodes['@reference.receiver']);
     out.push(grouped);
 

@@ -3885,3 +3885,29 @@ export function Other() {
     expect(callsFrom('useRoute', 'src/route.ts').length).toBeGreaterThan(0);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Wrapped receivers (#4233): non-null and parenthesized receivers.
+// ---------------------------------------------------------------------------
+
+describe('TypeScript wrapped receivers (#4233)', () => {
+  const result = useFixture('ts-wrapped-receivers', {
+    'src/a.ts': `export class Svc { run() { return 1; } }
+export class Other { run() { return 2; } }
+export function nn1(s: Svc | null) { return s!.run(); }
+export function nn2(s: Svc) { return s!.run(); }
+export function paren(s: Svc) { return (s).run(); }
+`,
+  });
+
+  const runCallers = (owner: string) =>
+    getRelationships(result(), 'CALLS')
+      .filter((c) => c.target === 'run' && c.targetFilePath === 'src/a.ts')
+      .filter((c) => c.rel.targetId.includes(`${owner}.run`))
+      .map((c) => c.source)
+      .sort();
+
+  it('resolves calls on non-null and parenthesized receivers (#4233)', () => {
+    expect(runCallers('Svc')).toEqual(expect.arrayContaining(['nn1', 'nn2', 'paren']));
+  });
+});
